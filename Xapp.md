@@ -99,3 +99,102 @@ src
 ```
 
 ## Установка
+
+```bash
+make install
+```
+
+## Тестирование
+
+### Модульный тест
+
+```bash
+make test-unit-all
+make test-unit-transfer
+make test-unit-source
+make test-unit-target
+```
+
+### Интеграционное тестирование
+
+Здесь используется режим forge `--forked`. Убедитесь, что в вашем файле `.env` определен `TESTNET_RPC_URL`. В настоящее время тестовые примеры направлены на развертывание тестовой сети Rinkeby компании Connext.
+
+```bash
+make test-forked-transfer
+make test-forked-source
+```
+
+### Развертывание
+
+Разверните контракты в этом хранилище с помощью выбранного вами провайдера RPC.
+
+* Порядок развертывания для примера Простые переводы (Simple Transfer)
+
+
+    ```bash
+    forge create src/contract-to-contract-interactions/transfer/Transfer.sol:Transfer -i --rpc-url <origin_rpc_url> --constructor-args <address(origin_ConnextHandler)>
+    ```
+
+* Примеры порядка развертывания для Source + Target with-calldata
+
+    ```bash
+    forge create src/contract-to-contract-interactions/with-calldata/Source.sol:Source -i --rpc-url <origin_rpc_url> --constructor-args <address(origin_ConnextHandler)>
+    ```
+    
+
+    ```bash
+    forge create src/contract-to-contract-interactions/with-calldata/Target.sol:Target -i --rpc-url <destination_rpc_url> --constructor-args <address(Source)> <origin_domainID> <address(destination_ConnextHandler)> 
+    ```
+
+### Верификация
+
+Используйте команду `forge verify-contract`.
+
+* Версия компилятора должна быть указана в формате "v.X.Y.Z+commit.xxxxxxxx", список версий можно найти [здесь](https://etherscan.io/solcversions)
+
+* Смотрите [Chainlist](https://chainlist.org/) для указания chain-id
+
+* Аргументы конструктора должны быть в ABI-кодированном формате
+
+  * Подсказка: могут быть найдены как последние 64*N символов "Входных данных", используемых в транзакции создания контракта, где N - количество аргументов конструктора.
+
+Пример: используется 3 конструктора аргументов
+
+`echo -n <input_data> | tail -c 192`
+
+```bash
+forge verify-contract --compiler-version <solc_version> <address(contract)> <path_to_contract_src> <etherscan_api_key> --chain-id <chain_id> --constructor-args <encoded_constructor_args>
+```
+
+### Live тестирование Testnet
+
+Основной набор контрактов Connext + Nomad уже развернут в testnet. Для получения наиболее актуальных контрактов, пожалуйста, обратитесь к [развертываниям Connext](https://github.com/connext/nxtp/tree/main/packages/deployments/contracts/deployments).
+
+Существует набор задач Hardhat, доступных для выполнения транзакций по развернутым контрактам.
+
+* Выполнение простой передачи
+
+```bash
+  yarn hardhat transfer --origin-domain <domainID> --destination-domain <domainID> --contract-address <address(Transfer)> --token-address <address(origin_TestERC20)> --wallet-private-key <your_private_key> --amount <amount>
+  ```
+
+* Выполнение неразрешенного обновления
+
+```bash
+  yarn hardhat update --origin-domain <domainID> --destination-domain <domainID> --source-address <address(Source)> --target-address <address(Target)> --token-address <address(origin_TestERC20)> --wallet-private-key <your_private_key> --value <value> --permissioned false
+  ```
+
+* Выполнение разрешенного обновления
+
+```bash
+  yarn hardhat update --origin-domain <domainID> --destination-domain <domainID> --source-address <address(Source)> --target-address <address(Target)> --token-address <address(origin_TestERC20)>  --wallet-private-key <your_private_key> --value <value> --permissioned true
+  ```
+
+### Проверка результатов выполнения
+
+Вы можете просто проверить баланс своего кошелька в случае простого перевода, чтобы узнать, поступили ли средства на адрес назначения. Для неразрешенных/разрешенных обновлений вы можете либо прочитать `value` из верифицированного целевого контракта на Etherscan, либо использовать следующую команду `cast`, чтобы прочитать его непосредственно из терминала.
+
+```bash
+cast call --chain <rinkeby|goerli|etc> <address(Target)> "value()" --rpc-url <destination_rpc_url>
+```
+
